@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบนับเวลาการทำงานและค่าจ้างพนักงาน | Work Hours Tracker</title>
+  <!-- Google Fonts - Prompt -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <i class="fa-solid fa-clock-rotate-left brand-icon"></i>
+        <div class="brand-text">
+          <h2>WorkTime</h2>
+          <span>ระบบนับเวลาการทำงาน</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-menu">
+        <a href="#dashboard" class="menu-item active" data-tab="dashboard">
+          <i class="fa-solid fa-chart-line"></i>
+          <span>แดชบอร์ด</span>
+        </a>
+        <a href="#add-log" class="menu-item" data-tab="add-log">
+          <i class="fa-solid fa-business-time"></i>
+          <span>เช็คอิน / เริ่มจับเวลา</span>
+        </a>
+        <a href="#logs" class="menu-item" data-tab="logs">
+          <i class="fa-solid fa-list-check"></i>
+          <span>ประวัติบันทึกเวลา</span>
+        </a>
+        <a href="#employee-summary" class="menu-item" data-tab="employee-summary">
+          <i class="fa-solid fa-user-tag"></i>
+          <span>สรุปยอดรายบุคคล</span>
+        </a>
+        <a href="#daily-summary" class="menu-item" data-tab="daily-summary">
+          <i class="fa-solid fa-money-bill-trend-up"></i>
+          <span>สรุปยอดรายวัน</span>
+        </a>
+        <a href="#employees" class="menu-item" data-tab="employees">
+          <i class="fa-solid fa-users-gear"></i>
+          <span>จัดการรายชื่อพนักงาน</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button id="theme-toggle" class="theme-btn" title="สลับโหมด มืด/สว่าง">
+          <i class="fa-solid fa-sun"></i>
+          <span>โหมดสว่าง</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <!-- Topbar Header -->
+      <header class="top-header">
+        <div class="header-title">
+          <h1 id="page-title">แดชบอร์ด</h1>
+          <p id="page-subtitle" class="text-muted">วิเคราะห์ข้อมูลและสรุปภาพรวมค่าใช้จ่ายพนักงาน</p>
+        </div>
+        <div class="header-actions">
+          <div class="current-date-badge">
+            <i class="fa-regular fa-calendar"></i>
+            <span id="current-date-text">วันที่ 10 กรกฎาคม 2569</span>
+          </div>
+          <button class="btn btn-secondary btn-icon-only" id="backup-btn" title="สำรองข้อมูล (Export JSON)">
+            <i class="fa-solid fa-download"></i>
+          </button>
+          <button class="btn btn-secondary btn-icon-only" id="restore-btn" title="กู้คืนข้อมูล (Import JSON)">
+            <i class="fa-solid fa-upload"></i>
+          </button>
+          <input type="file" id="restore-file-input" style="display: none;" accept=".json">
+        </div>
+      </header>
+
+      <!-- Content Container -->
+      <div class="content-body">
+        
+        <!-- ================= DASHBOARD TAB ================= -->
+        <section id="tab-dashboard" class="tab-panel active">
+          
+          <!-- Active Workers Section (Real-time Live Widget) -->
+          <div class="glass-card mb-6 border-live">
+            <div class="card-header border-live-header">
+              <h3>
+                <span class="live-indicator"></span>
+                พนักงานที่กำลังทำงานอยู่ในขณะนี้ (Active Workers)
+              </h3>
+              <div class="card-actions">
+                <button class="btn btn-danger btn-sm" id="checkout-all-btn" style="margin-right: 0.5rem;" title="เช็คเอาท์เลิกงานพนักงานทุกคนพร้อมกัน">
+                  <i class="fa-solid fa-right-from-bracket"></i> เลิกงานพร้อมกันทุกคน
+                </button>
+                <span class="badge badge-success" id="active-workers-count">0 คน</span>
+              </div>
+            </div>
+            <div class="card-body p-0">
+              <div class="active-workers-grid" id="active-workers-grid">
+                <!-- Active worker cards will be dynamically injected here -->
+                <div class="no-active-workers text-center text-muted py-6">
+                  <i class="fa-solid fa-mug-hot icon-coffee mb-2"></i>
+                  <p>ขณะนี้ไม่มีพนักงานปฏิบัติงานอยู่ คุณสามารถทำการเช็คอินพนักงานเพื่อเริ่มจับเวลาได้</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI Cards Grid -->
+          <div class="metrics-grid">
+            <div class="metric-card card-gradient-primary">
+              <div class="metric-icon">
+                <i class="fa-solid fa-wallet"></i>
+              </div>
+              <div class="metric-info">
+                <h3>ค่าใช้จ่ายสะสมทั้งหมด</h3>
+                <p class="metric-value" id="kpi-total-cost">0.00 ฿</p>
+                <span class="metric-subtext">รวมค่าจ้างที่สิ้นสุดงานทั้งหมด</span>
+              </div>
+            </div>
+
+            <div class="metric-card card-gradient-success">
+              <div class="metric-icon">
+                <i class="fa-solid fa-circle-check"></i>
+              </div>
+              <div class="metric-info">
+                <h3>จ่ายแล้ว</h3>
+                <p class="metric-value" id="kpi-paid-cost">0.00 ฿</p>
+                <span class="metric-subtext" id="kpi-paid-percent">0% ของทั้งหมด</span>
+              </div>
+            </div>
+
+            <div class="metric-card card-gradient-warning">
+              <div class="metric-icon">
+                <i class="fa-solid fa-clock"></i>
+              </div>
+              <div class="metric-info">
+                <h3>ค้างจ่าย</h3>
+                <p class="metric-value" id="kpi-unpaid-cost">0.00 ฿</p>
+                <span class="metric-subtext" id="kpi-unpaid-percent">0% ของทั้งหมด</span>
+              </div>
+            </div>
+
+            <div class="metric-card card-gradient-info">
+              <div class="metric-icon">
+                <i class="fa-solid fa-business-time"></i>
+              </div>
+              <div class="metric-info">
+                <h3>เวลาทำงานรวม</h3>
+                <p class="metric-value" id="kpi-total-hours">0.0 ชม.</p>
+                <span class="metric-subtext" id="kpi-total-sessions">0 รายการเสร็จสิ้น</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Charts and Summary Grid -->
+          <div class="dashboard-grid">
+            <div class="glass-card chart-container">
+              <div class="card-header">
+                <h3>แนวโน้มค่าใช้จ่ายรายวัน (7 วันล่าสุด)</h3>
+                <i class="fa-solid fa-chart-bar header-icon"></i>
+              </div>
+              <div class="card-body">
+                <canvas id="dailyExpensesChart"></canvas>
+              </div>
+            </div>
+
+            <div class="glass-card status-pie-container">
+              <div class="card-header">
+                <h3>สัดส่วนยอดเงินและสถานะจ่ายเงิน</h3>
+                <i class="fa-solid fa-chart-pie header-icon"></i>
+              </div>
+              <div class="card-body-pie">
+                <div class="canvas-wrapper">
+                  <canvas id="paymentStatusChart"></canvas>
+                </div>
+                <div class="status-legend" id="status-legend-container">
+                  <!-- Legend items will be added via JS -->
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Logs Table -->
+          <div class="glass-card mt-6">
+            <div class="card-header">
+              <h3>ประวัติการบันทึกล่าสุดที่เสร็จสิ้น</h3>
+              <button class="btn btn-primary btn-sm" onclick="navigateToTab('add-log')">
+                <i class="fa-solid fa-play"></i> เช็คอินเริ่มงาน
+              </button>
+            </div>
+            <div class="card-body p-0 table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>วันที่</th>
+                    <th>พนักงาน</th>
+                    <th>เวลาปฏิบัติงาน</th>
+                    <th>พัก (นาที)</th>
+                    <th>ชม. สุทธิ</th>
+                    <th>ค่าจ้าง/ชม.</th>
+                    <th>ยอดเงินสุทธิ</th>
+                    <th>สถานะ</th>
+                  </tr>
+                </thead>
+                <tbody id="recent-logs-tbody">
+                  <tr>
+                    <td colspan="8" class="text-center text-muted py-6">ไม่มีข้อมูลประวัติเวลาปฏิบัติงาน</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= CHECK-IN / ADD TAB ================= -->
+        <section id="tab-add-log" class="tab-panel">
+          <div class="form-container-grid">
+            <!-- Form Card -->
+            <div class="glass-card">
+              <div class="card-header-toggle">
+                <button class="form-toggle-btn active" id="btn-mode-realtime">
+                  <i class="fa-solid fa-bolt"></i> เช็คอินจับเวลาสด (Real-time)
+                </button>
+                <button class="form-toggle-btn" id="btn-mode-manual">
+                  <i class="fa-solid fa-clock"></i> บันทึกข้อมูลย้อนหลัง (Manual)
+                </button>
+              </div>
+              
+              <div class="card-body mt-4">
+                
+                <!-- 1. Form: Real-time Check-in -->
+                <form id="realtime-checkin-form" class="modern-form">
+                  <div class="form-row">
+                    <div class="form-group col-12">
+                      <label for="rt-employee-id">พนักงานที่ต้องการเช็คอิน <span class="required">*</span></label>
+                      <div class="select-with-btn">
+                        <select id="rt-employee-id" required>
+                          <option value="">-- เลือกพนักงาน --</option>
+                        </select>
+                        <button type="button" class="btn btn-secondary btn-icon-only" id="rt-quick-add-btn" title="เพิ่มพนักงานใหม่อย่างรวดเร็ว">
+                          <i class="fa-solid fa-user-plus"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="form-row">
+                    <div class="form-group col-6">
+                      <label for="rt-date">วันที่เข้างาน</label>
+                      <input type="date" id="rt-date" required>
+                    </div>
+                    <div class="form-group col-6">
+                      <label for="rt-hourly-wage">ค่าจ้างต่อชั่วโมง (บาท) <span class="required">*</span></label>
+                      <input type="number" id="rt-hourly-wage" min="1" step="any" required>
+                    </div>
+                  </div>
+
+                  <div class="form-row">
+                    <div class="form-group col-6">
+                      <label for="rt-start-time">เวลาเริ่มงาน (24H) <span class="required">*</span></label>
+                      <input type="time" id="rt-start-time" required>
+                    </div>
+                    <div class="form-group col-6">
+                      <label for="rt-break">เวลาพักล่วงหน้า (นาที)</label>
+                      <input type="number" id="rt-break" min="0" value="0" placeholder="นาที">
+                    </div>
+                  </div>
+
+                  <div class="live-status-message mt-2 bg-gradient-info-soft p-3 rounded text-center">
+                    <p class="font-semibold text-primary"><i class="fa-solid fa-circle-play"></i> เมื่อกดเช็คอิน ระบบจะเริ่มนับเวลาสะสมของพนักงานทันที</p>
+                  </div>
+
+                  <div class="form-actions mt-6">
+                    <button type="submit" class="btn btn-success w-full btn-lg">
+                      <i class="fa-solid fa-right-to-bracket"></i> เช็คอินเริ่มงาน (Clock In)
+                    </button>
+                  </div>
+                </form>
+
+                <!-- 2. Form: Manual Backdate Log (Hidden by default) -->
+                <form id="manual-backdate-form" class="modern-form d-none">
+                  <div class="form-row">
+                    <div class="form-group col-12">
+                      <label for="manual-employee-id">พนักงาน <span class="required">*</span></label>
+                      <select id="manual-employee-id" required>
+                        <option value="">-- เลือกพนักงาน --</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-row">
+                    <div class="form-group col-6">
+                      <label for="manual-date">วันที่เข้าทำงาน <span class="required">*</span></label>
+                      <input type="date" id="manual-date" required>
+                    </div>
+                    <div class="form-group col-6">
+                      <label for="manual-hourly-wage">ค่าจ้างต่อชั่วโมง (บาท) <span class="required">*</span></label>
+                      <input type="number" id="manual-hourly-wage" min="1" step="any" required>
+                    </div>
+                  </div>
+
+                  <div class="form-row">
+                    <div class="form-group col-4">
+                      <label for="manual-start-time">เวลาเริ่มงาน (24H) <span class="required">*</span></label>
+                      <input type="time" id="manual-start-time" value="08:00" required>
+                    </div>
+                    <div class="form-group col-4">
+                      <label for="manual-end-time">เวลาเลิกงาน (24H) <span class="required">*</span></label>
+                      <input type="time" id="manual-end-time" value="17:00" required>
+                    </div>
+                    <div class="form-group col-4">
+                      <label for="manual-break">เวลาพัก (นาที)</label>
+                      <input type="number" id="manual-break" min="0" value="60" placeholder="นาที">
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label>สถานะการจ่ายเงิน <span class="required">*</span></label>
+                    <div class="radio-group-tile">
+                      <label class="radio-tile">
+                        <input type="radio" name="manual-status" value="unpaid" checked>
+                        <div class="tile-content">
+                          <i class="fa-solid fa-clock-rotate-left"></i>
+                          <span>ยังไม่จ่าย (Unpaid)</span>
+                        </div>
+                      </label>
+                      <label class="radio-tile">
+                        <input type="radio" name="manual-status" value="paid">
+                        <div class="tile-content">
+                          <i class="fa-solid fa-circle-check"></i>
+                          <span>จ่ายเงินแล้ว (Paid)</span>
+                        </div>
+                      </label>
+                    </div>
+                  </div>
+
+                  <!-- Manual Calculation Preview -->
+                  <div class="calculation-preview-box">
+                    <div class="preview-title">การคำนวณชั่วโมงงานและค่าจ้าง</div>
+                    <div class="preview-body">
+                      <div class="preview-item">
+                        <span>เวลาทำงานจริง:</span>
+                        <strong id="manual-preview-raw-hours">9.00 ชั่วโมง</strong>
+                      </div>
+                      <div class="preview-item">
+                        <span>เวลาพัก (หักออก):</span>
+                        <strong id="manual-preview-break">-1.00 ชั่วโมง</strong>
+                      </div>
+                      <div class="preview-item highlight">
+                        <span>ชั่วโมงทำงานสุทธิ:</span>
+                        <strong id="manual-preview-net-hours">8.00 ชั่วโมง</strong>
+                      </div>
+                      <div class="preview-item total">
+                        <span>รวมเงินค่าจ้าง:</span>
+                        <strong id="manual-preview-total-wage">0.00 บาท</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="form-actions mt-6">
+                    <button type="submit" class="btn btn-primary w-full">
+                      <i class="fa-solid fa-floppy-disk"></i> บันทึกประวัติการทำงาน
+                    </button>
+                  </div>
+                </form>
+
+              </div>
+            </div>
+
+            <!-- Context Info / Tips -->
+            <div class="glass-card bg-gradient-info-soft">
+              <div class="card-header">
+                <h3>วิธีการจัดการระบบเวลา 24H</h3>
+              </div>
+              <div class="card-body">
+                <ul class="tips-list">
+                  <li>
+                    <i class="fa-solid fa-clock text-info"></i>
+                    <div>
+                      <strong>รูปแบบเวลา 24 ชั่วโมง (24H)</strong>
+                      <p class="text-muted">ระบบจะแสดงผลและรับค่าเวลาในแบบ 24 ชั่วโมงทั้งหมด เช่น 08:00, 13:30, 22:15 เพื่อป้องกันความสับสน</p>
+                    </div>
+                  </li>
+                  <li>
+                    <i class="fa-solid fa-circle-play text-success"></i>
+                    <div>
+                      <strong>ระบบเช็คอินเรียลไทม์</strong>
+                      <p class="text-muted">เมื่อกด "เช็คอิน" พนักงานจะไปแสดงบนหน้าแรกทันทีโดยมีเวลาสะสมเพิ่มขึ้นเรื่อย ๆ คุณสามารถเช็คเอาท์ได้โดยการกดปุ่ม "เลิกงาน" บนหน้าแดชบอร์ด</p>
+                    </div>
+                  </li>
+                  <li>
+                    <i class="fa-solid fa-calendar-check text-indigo"></i>
+                    <div>
+                      <strong>การคิดเงินตามนาทีจริง</strong>
+                      <p class="text-muted">ชั่วโมงสุทธิคิดตามนาทีจริงเป็นเศษทศนิยม (เช่น 7 ชั่วโมง 15 นาที = 7.25 ชั่วโมง) และคูณค่าจ้างโดยตรงเพื่อความแม่นยำทางบัญชีสูงสุด</p>
+                    </div>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= ALL WORK LOGS (HISTORY) TAB ================= -->
+        <section id="tab-logs" class="tab-panel">
+          <div class="glass-card mb-6">
+            <div class="card-header">
+              <h3>เครื่องมือการกรองและค้นหาข้อมูล</h3>
+              <i class="fa-solid fa-filter header-icon"></i>
+            </div>
+            <div class="card-body">
+              <div class="filter-grid">
+                <div class="form-group">
+                  <label for="filter-employee">ค้นหาตามชื่อพนักงาน</label>
+                  <select id="filter-employee">
+                    <option value="">-- พนักงานทั้งหมด --</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="filter-start-date">ตั้งแต่วันที่</label>
+                  <input type="date" id="filter-start-date">
+                </div>
+                <div class="form-group">
+                  <label for="filter-end-date">ถึงวันที่</label>
+                  <input type="date" id="filter-end-date">
+                </div>
+                <div class="form-group">
+                  <label for="filter-status">สถานะชำระเงิน</label>
+                  <select id="filter-status">
+                    <option value="">-- ทุกสถานะ --</option>
+                    <option value="paid">จ่ายแล้ว</option>
+                    <option value="unpaid">ยังไม่จ่าย</option>
+                  </select>
+                </div>
+              </div>
+              <div class="flex-end-row mt-4">
+                <button class="btn btn-secondary" id="clear-filters-btn">
+                  <i class="fa-solid fa-trash-can"></i> ล้างการกรอง
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-header">
+              <h3>ประวัติการบันทึกเวลาทำงานที่เสร็จสิ้นทั้งหมด</h3>
+              <span class="badge badge-info" id="logs-count-badge">0 รายการ</span>
+            </div>
+            <div class="card-body p-0 table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>วันที่ทำงาน</th>
+                    <th>พนักงาน</th>
+                    <th>เวลาเข้า-เลิกงาน (24H)</th>
+                    <th>พัก (นาที)</th>
+                    <th>ชั่วโมงสุทธิ</th>
+                    <th>ค่าจ้าง/ชม.</th>
+                    <th>ยอดเงินทั้งหมด</th>
+                    <th>สถานะการชำระเงิน</th>
+                    <th class="text-center">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="all-logs-tbody">
+                  <tr>
+                    <td colspan="9" class="text-center text-muted py-6">ไม่มีข้อมูลประวัติเวลาทำงาน</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= EMPLOYEE SUMMARY TAB ================= -->
+        <section id="tab-employee-summary" class="tab-panel">
+          <div class="glass-card">
+            <div class="card-header">
+              <h3>สรุปยอดเงินและชั่วโมงทำงานของพนักงานแต่ละคน</h3>
+              <div class="card-actions">
+                <button class="btn btn-success btn-sm" id="pay-all-unpaid-btn">
+                  <i class="fa-solid fa-money-bill-wave"></i> จ่ายเงินคงค้างของทุกคนพร้อมกัน
+                </button>
+              </div>
+            </div>
+            <div class="card-body p-0 table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ชื่อพนักงาน</th>
+                    <th class="text-right">ชั่วโมงทำงานรวม</th>
+                    <th class="text-right">ยอดที่ค้างจ่าย</th>
+                    <th class="text-right">ยอดที่จ่ายแล้ว</th>
+                    <th class="text-right">ยอดค่าจ้างสะสมทั้งหมด</th>
+                    <th class="text-center">การจัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="employee-summary-tbody">
+                  <tr>
+                    <td colspan="6" class="text-center text-muted py-6">ไม่มีข้อมูลสรุปยอดพนักงาน</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= DAILY SUMMARY TAB ================= -->
+        <section id="tab-daily-summary" class="tab-panel">
+          <div class="glass-card">
+            <div class="card-header">
+              <h3>สรุปยอดบัญชีค่าใช้จ่ายพนักงานรายวัน</h3>
+              <i class="fa-solid fa-calendar-days header-icon"></i>
+            </div>
+            <div class="card-body p-0 table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>วันที่ทำงาน</th>
+                    <th class="text-right">จำนวนพนักงานที่ทำงาน (คน)</th>
+                    <th class="text-right">ชั่วโมงทำงานรวม (ชม.)</th>
+                    <th class="text-right">ยอดจ่ายแล้ว (บาท)</th>
+                    <th class="text-right">ยอดค้างจ่าย (บาท)</th>
+                    <th class="text-right">ค่าใช้จ่ายรวมต่อวัน (บาท)</th>
+                  </tr>
+                </thead>
+                <tbody id="daily-summary-tbody">
+                  <tr>
+                    <td colspan="6" class="text-center text-muted py-6">ไม่มีข้อมูลค่าใช้จ่ายรายวัน</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= MANAGE EMPLOYEES TAB ================= -->
+        <section id="tab-employees" class="tab-panel">
+          <div class="form-container-grid">
+            <!-- Add Employee Form -->
+            <div class="glass-card">
+              <div class="card-header">
+                <h3><i class="fa-solid fa-user-plus text-primary"></i> เพิ่มข้อมูลพนักงานใหม่</h3>
+              </div>
+              <div class="card-body">
+                <form id="add-employee-form" class="modern-form">
+                  <div class="form-group">
+                    <label for="emp-name">ชื่อ-นามสกุล พนักงาน <span class="required">*</span></label>
+                    <input type="text" id="emp-name" placeholder="ระบุชื่อจริง หรือชื่อเล่นพนักงาน" required>
+                  </div>
+                  <div class="form-group mt-4">
+                    <label for="emp-wage">ค่าจ้างรายชั่วโมงเริ่มต้น (บาท) <span class="required">*</span></label>
+                    <input type="number" id="emp-wage" min="1" step="any" placeholder="ตัวอย่าง: 50" required>
+                  </div>
+                  <div class="form-actions mt-6">
+                    <button type="submit" class="btn btn-primary w-full">
+                      <i class="fa-solid fa-plus-circle"></i> ลงทะเบียนพนักงาน
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <!-- Employees List -->
+            <div class="glass-card">
+              <div class="card-header">
+                <h3>รายชื่อพนักงานทั้งหมดในระบบ</h3>
+                <span class="badge badge-info" id="emp-count-badge">0 คน</span>
+              </div>
+              <div class="card-body p-0 table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>ชื่อพนักงาน</th>
+                      <th>อัตราค่าจ้าง (บาท/ชม.)</th>
+                      <th class="text-center">จัดการ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="employees-tbody">
+                    <tr>
+                      <td colspan="3" class="text-center text-muted py-6">ยังไม่มีรายชื่อพนักงานในระบบ</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- ================= EDIT WORK LOG MODAL ================= -->
+  <div class="modal" id="edit-log-modal">
+    <div class="modal-content glass-card">
+      <div class="modal-header">
+        <h3>แก้ไขข้อมูลประวัติเวลาทำงาน</h3>
+        <button class="modal-close-btn" id="close-edit-modal-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="edit-worklog-form" class="modern-form">
+          <input type="hidden" id="edit-log-id">
+          
+          <div class="form-group">
+            <label for="edit-log-employee-display">พนักงาน</label>
+            <input type="text" id="edit-log-employee-display" disabled>
+          </div>
+
+          <div class="form-row mt-4">
+            <div class="form-group col-6">
+              <label for="edit-log-date">วันที่ทำงาน <span class="required">*</span></label>
+              <input type="date" id="edit-log-date" required>
+            </div>
+            <div class="form-group col-6">
+              <label for="edit-log-hourly-wage">ค่าจ้างต่อชั่วโมง (บาท) <span class="required">*</span></label>
+              <input type="number" id="edit-log-hourly-wage" min="1" step="any" required>
+            </div>
+          </div>
+
+          <div class="form-row mt-4">
+            <div class="form-group col-4">
+              <label for="edit-log-start-time">เวลาเริ่มทำงาน (24H) <span class="required">*</span></label>
+              <input type="time" id="edit-log-start-time" required>
+            </div>
+            <div class="form-group col-4">
+              <label for="edit-log-end-time">เวลาเลิกงาน (24H) <span class="required">*</span></label>
+              <input type="time" id="edit-log-end-time" required>
+            </div>
+            <div class="form-group col-4">
+              <label for="edit-log-break">เวลาพัก (นาที)</label>
+              <input type="number" id="edit-log-break" min="0">
+            </div>
+          </div>
+
+          <div class="form-group mt-4">
+            <label>สถานะการจ่ายเงิน <span class="required">*</span></label>
+            <div class="radio-group-tile">
+              <label class="radio-tile">
+                <input type="radio" name="edit-log-status" value="unpaid" id="edit-status-unpaid">
+                <div class="tile-content">
+                  <i class="fa-solid fa-clock-rotate-left"></i>
+                  <span>ยังไม่จ่าย (Unpaid)</span>
+                </div>
+              </label>
+              <label class="radio-tile">
+                <input type="radio" name="edit-log-status" value="paid" id="edit-status-paid">
+                <div class="tile-content">
+                  <i class="fa-solid fa-circle-check"></i>
+                  <span>จ่ายเงินแล้ว (Paid)</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Preview box inside modal -->
+          <div class="calculation-preview-box mt-4">
+            <div class="preview-body">
+              <div class="preview-item highlight">
+                <span>ชั่วโมงสุทธิ (หักเวลาพัก):</span>
+                <strong id="edit-calc-preview-net-hours">0.0 ชั่วโมง</strong>
+              </div>
+              <div class="preview-item total">
+                <span>รวมเงินค่าจ้าง:</span>
+                <strong id="edit-calc-preview-total-wage">0.00 บาท</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-actions mt-6">
+            <button type="button" class="btn btn-secondary" id="cancel-edit-modal-btn">ยกเลิก</button>
+            <button type="submit" class="btn btn-primary">บันทึกความเปลี่ยนแปลง</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CHECK-OUT MODAL (For Real-time checkout confirmation/edit) ================= -->
+  <div class="modal" id="checkout-confirm-modal">
+    <div class="modal-content glass-card max-w-sm">
+      <div class="modal-header">
+        <h3>เลิกงาน (Check Out)</h3>
+        <button class="modal-close-btn" id="close-checkout-modal-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="checkout-confirm-form" class="modern-form">
+          <input type="hidden" id="co-log-id">
+          
+          <div class="form-group">
+            <label>ชื่อพนักงาน</label>
+            <strong id="co-employee-name" class="text-primary font-semibold text-lg">พนักงาน</strong>
+          </div>
+
+          <div class="form-row mt-4">
+            <div class="form-group col-6">
+              <label>เวลาเริ่มงาน</label>
+              <input type="time" id="co-start-time" disabled>
+            </div>
+            <div class="form-group col-6">
+              <label for="co-end-time">เวลาเลิกงาน (ดึงปัจจุบันอัตโนมัติ) <span class="required">*</span></label>
+              <input type="time" id="co-end-time" required>
+            </div>
+          </div>
+
+          <div class="form-row mt-4">
+            <div class="form-group col-6">
+              <label for="co-break">เวลาพักจริง (นาที)</label>
+              <input type="number" id="co-break" min="0" value="60">
+            </div>
+            <div class="form-group col-6">
+              <label for="co-hourly-wage">ค่าจ้างต่อชั่วโมง (บาท)</label>
+              <input type="number" id="co-hourly-wage" min="1" step="any" required>
+            </div>
+          </div>
+
+          <div class="form-group mt-4">
+            <label>จ่ายเงินค่าแรงเลยหรือไม่? <span class="required">*</span></label>
+            <div class="radio-group-tile">
+              <label class="radio-tile">
+                <input type="radio" name="co-status" value="unpaid" checked>
+                <div class="tile-content">
+                  <span>ยังไม่จ่าย (ค้างจ่าย)</span>
+                </div>
+              </label>
+              <label class="radio-tile">
+                <input type="radio" name="co-status" value="paid">
+                <div class="tile-content">
+                  <span>จ่ายเลย (Paid)</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Checkout calculations preview -->
+          <div class="calculation-preview-box mt-4">
+            <div class="preview-body">
+              <div class="preview-item highlight">
+                <span>ชั่วโมงทำงานรวม:</span>
+                <strong id="co-calc-preview-net">0.0 ชั่วโมง</strong>
+              </div>
+              <div class="preview-item total">
+                <span>รวมเงินที่ต้องจ่าย:</span>
+                <strong id="co-calc-preview-wage">0.00 บาท</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-actions mt-6">
+            <button type="button" class="btn btn-secondary" id="cancel-checkout-modal-btn">ยกเลิก</button>
+            <button type="submit" class="btn btn-danger">
+              <i class="fa-solid fa-right-from-bracket"></i> บันทึกเลิกงาน
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CHECK-OUT ALL MODAL ================= -->
+  <div class="modal" id="checkout-all-modal">
+    <div class="modal-content glass-card max-w-sm">
+      <div class="modal-header">
+        <h3>เลิกงานทุกคนพร้อมกัน</h3>
+        <button class="modal-close-btn" id="close-checkout-all-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="checkout-all-form" class="modern-form">
+          <div class="form-group">
+            <p class="text-muted" style="margin-bottom: 0.5rem;">ระบบจะทำการเช็คเอาท์พนักงานทุกคนที่กำลังปฏิบัติงานอยู่ขณะนี้พร้อมกัน</p>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group col-6">
+              <label for="co-all-end-time">เวลาเลิกงาน (24H) <span class="required">*</span></label>
+              <input type="time" id="co-all-end-time" required>
+            </div>
+            <div class="form-group col-6">
+              <label for="co-all-break">เวลาพักจริงทุกคน (นาที)</label>
+              <input type="number" id="co-all-break" min="0" value="60">
+            </div>
+          </div>
+
+          <div class="form-group mt-4">
+            <label>จ่ายเงินค่าแรงเลยหรือไม่? <span class="required">*</span></label>
+            <div class="radio-group-tile">
+              <label class="radio-tile">
+                <input type="radio" name="co-all-status" value="unpaid" checked>
+                <div class="tile-content">
+                  <span>ยังไม่จ่าย (ค้างจ่าย)</span>
+                </div>
+              </label>
+              <label class="radio-tile">
+                <input type="radio" name="co-all-status" value="paid">
+                <div class="tile-content">
+                  <span>จ่ายเลย (Paid)</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-actions mt-6">
+            <button type="button" class="btn btn-secondary" id="cancel-checkout-all-btn">ยกเลิก</button>
+            <button type="submit" class="btn btn-danger">
+              <i class="fa-solid fa-right-from-bracket"></i> บันทึกเลิกงานทุกคน
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= QUICK ADD EMPLOYEE MODAL ================= -->
+  <div class="modal" id="quick-add-emp-modal">
+    <div class="modal-content glass-card max-w-sm">
+      <div class="modal-header">
+        <h3>ลงทะเบียนพนักงานอย่างรวดเร็ว</h3>
+        <button class="modal-close-btn" id="close-quick-emp-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="quick-add-employee-form" class="modern-form">
+          <div class="form-group">
+            <label for="quick-emp-name">ชื่อ-นามสกุล พนักงาน <span class="required">*</span></label>
+            <input type="text" id="quick-emp-name" placeholder="เช่น นายสมใจ ดีมาก" required>
+          </div>
+          <div class="form-group mt-4">
+            <label for="quick-emp-wage">ค่าจ้างรายชั่วโมง (บาท) <span class="required">*</span></label>
+            <input type="number" id="quick-emp-wage" min="1" step="any" placeholder="เช่น 50" required>
+          </div>
+          <div class="form-actions mt-6">
+            <button type="button" class="btn btn-secondary" id="cancel-quick-emp-btn">ยกเลิก</button>
+            <button type="submit" class="btn btn-primary">เพิ่มรายชื่อ</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Custom App JS -->
+  <script src="app.js"></script>
+</body>
+</html>
